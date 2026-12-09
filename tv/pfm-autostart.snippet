@@ -1,0 +1,5 @@
+# Одна строка для автозапуска прокси при загрузке телека.
+# Добавляется в /var/local/pfmParse/PFMCheck И в /var/local/.a6q_PFMCheck_backup
+# (PFMCheck при старте перезаписывается из backup, править надо оба файла!).
+# Вставлять после строки с "mount --bind ... status.ini".
+[ -x /APPS/ytproxy ] && /usr/local/bin/busybox setsid /APPS/ytproxy >/var/log/ytproxy.log 2>&1 &
