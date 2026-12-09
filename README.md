@@ -1,52 +1,54 @@
 # TizenTube VIDAA
 
-Наш форк подхода TizenTube для **Toshiba 43V35RP (VIDAA, Cobalt 25 / Evergreen)**:
-YouTube без рекламы через маленький локальный прокси на самом телеке.
+🇬🇧 English (this page) · 🇷🇺 [Русская версия](README.ru.md)
 
-Скрипт блокировки рекламы — открытый [TizenTube](https://github.com/reisxd/TizenTube)
-(npm `@foxreis/tizentube`). Всё остальное (прокси, интеграция с VIDAA, патчи) — наше.
+Our fork of the TizenTube approach for the **Toshiba 43V35RP (VIDAA, Cobalt 25 / Evergreen)**:
+ad-free YouTube through a tiny local proxy running on the TV itself.
 
-## Как это работает
+The ad-blocking script is the open-source [TizenTube](https://github.com/reisxd/TizenTube)
+(npm `@foxreis/tizentube`). Everything else (the proxy, VIDAA integration, patches) is ours.
+
+## How it works
 
 ```
 Cobalt (YouTube) ──http──▶ 127.0.0.1:8099  ytproxy ──https──▶ youtube.com / googlevideo / gstatic
                               │
-                              ├─ HTML  /tv  → вставляем userScript.js (TizenTube) + служебные скрипты
-                              ├─ CSS        → шрифты иконок и url(//…) переписываем на свой origin/https
-                              └─ /cors-bypass/<https-url> → проксирование с CORS (так хочет userScript)
+                              ├─ HTML  /tv  → inject userScript.js (TizenTube) + small helper scripts
+                              ├─ CSS        → rewrite icon fonts and url(//…) to our origin / https
+                              └─ /cors-bypass/<https-url> → CORS-enabled passthrough (needed by the userscript)
 ```
 
-- Без подмены HTTPS (MITM): ни своих сертификатов, ни `--proxy`. Корневые CA вшиты в бинарник.
-- Cobalt открывает `http://localhost:8099/tv` (задаётся в `/opt/youtube/status.ini`).
-- Прокси стартует из `start_youtube.sh` (и опционально при загрузке через `PFMCheck`).
+- No HTTPS interception (no MITM): no custom certificates, no `--proxy`. Root CAs are embedded in the binary.
+- Cobalt opens `http://localhost:8099/tv` (set in `/opt/youtube/status.ini`).
+- The proxy is started by `start_youtube.sh` (and optionally at boot via `PFMCheck`).
 
-## Структура
+## Layout
 
-| Путь | Что |
+| Path | What |
 |---|---|
-| `proxy/` | исходники прокси на Go (`main.go`) + вшитый `userScript.js` |
-| `tv/start_youtube.sh` | скрипт запуска YouTube на телеке (стартует прокси) |
-| `tv/status.ini` | стартовый URL YouTube → `http://localhost:8099/tv` |
-| `tv/pfm-autostart.snippet` | строка автозапуска при загрузке (опционально) |
-| `scripts/` | сборка, деплой, перезапуск, обновление скрипта, скриншоты системного UI |
-| `docs/NOTES.md` | что выяснили: грабли, причины, как отлаживали |
+| `proxy/` | Go source of the proxy (`main.go`) + embedded `userScript.js` |
+| `tv/start_youtube.sh` | YouTube launch script on the TV (starts the proxy) |
+| `tv/status.ini` | YouTube start URL → `http://localhost:8099/tv` |
+| `tv/pfm-autostart.snippet` | boot-time autostart line (optional) |
+| `scripts/` | build, deploy, restart, userscript update, system-UI screenshots |
+| `docs/NOTES.md` | findings: pitfalls, root causes, debugging notes (in Russian) |
 
-## Быстрый старт
+## Quick start
 
-Нужны: Go, доступ по SSH к телеку (по умолчанию `root@192.168.1.20:2222`; переопределяется `TV_HOST`, `TV_SSH_PORT`).
+Requires Go and SSH access to the TV (default `root@192.168.1.20:2222`; override with `TV_HOST`, `TV_SSH_PORT`).
 
 ```bash
-./scripts/install-tv.sh      # один раз: start_youtube.sh и status.ini на телек (с бэкапом)
-./scripts/deploy.sh          # собрать, залить прокси, перезапустить YouTube
-./scripts/update-userscript.sh   # обновить скрипт TizenTube, потом снова deploy.sh
+./scripts/install-tv.sh          # once: put start_youtube.sh and status.ini on the TV (with backup)
+./scripts/deploy.sh              # build, upload the proxy, restart YouTube
+./scripts/update-userscript.sh   # refresh the TizenTube script, then deploy again
 ```
 
-## Важно помнить
+## Things to remember
 
-- Телек держит **старый процесс YouTube в фоне** и «будит» его вместо нового запуска.
-  После любых правок его надо убивать (`scripts/restart-youtube.sh` это делает).
-- `start_youtube.sh` и `status.ini` на телеке **bind-смонтированы**: писать только внутрь файла
-  (`cat > файл`), а не `sed -i`/`mv` — иначе телек продолжит видеть старый inode.
-- Скрипт запуска выполняется от пользователя `321`, лог прокси пишем в `/tmp`, не в `/var/log`.
-- В логе после старта должно быть `userscript patched: 1`, иначе патч body-observer устарел
-  (см. `docs/NOTES.md`).
+- The TV keeps a **stale YouTube process in the background** and resumes it instead of starting fresh.
+  After any change it must be killed (`scripts/restart-youtube.sh` does this).
+- `start_youtube.sh` and `status.ini` on the TV are **bind-mounted**: write *into* the file
+  (`cat > file`), never `sed -i`/`mv`, or the TV keeps seeing the old inode.
+- The launch script runs as user `321`; the proxy logs to `/tmp`, not `/var/log`.
+- After startup the log should contain `userscript patched: 1`; otherwise the body-observer patch
+  is outdated (see `docs/NOTES.md`).
